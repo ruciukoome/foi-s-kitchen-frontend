@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { currency, site, waLink } from "@/lib/site";
 import { useCart } from "@/lib/cart";
 import { Skeleton } from "@/components/CmsState";
+import { MealPrepBuilder } from "@/components/MealPrepBuilder";
+import { packageForTier } from "@/lib/meal-prep";
 import pregnancyMeals from "@/assets/plan-family.jpg";
 import weaningMeals from "@/assets/plan-plant.jpg";
 import nutritionMeals from "@/assets/plan-lean.jpg";
@@ -103,6 +106,7 @@ const specialisedPlans = [
 ] as const;
 
 export function ServicesView({ category }: { category: ServiceCategory }) {
+  const [mealTarget, setMealTarget] = useState<number | null>(null);
   const services = useQuery(servicesQuery);
   const tiers = useQuery(serviceTiersQuery);
   const sections = useQuery(pageSectionsQuery("services"));
@@ -191,9 +195,17 @@ export function ServicesView({ category }: { category: ServiceCategory }) {
             {tiers.isLoading
               ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-96" />)
               : activeTiers.map((tier, index) => (
-                  <ServiceTier key={tier.id} tier={tier} delay={index * 60} />
+                  <ServiceTier key={tier.id} tier={tier} delay={index * 60} onChooseMeals={category === "meal-prep" ? (count) => {
+                    setMealTarget(count);
+                    requestAnimationFrame(() => {
+                      const heading = document.getElementById("meal-choice-heading");
+                      heading?.scrollIntoView({ block: "start" });
+                      heading?.focus({ preventScroll: true });
+                    });
+                  } : undefined} />
                 ))}
           </div>
+          {category === "meal-prep" && mealTarget !== null && <MealPrepBuilder tiers={activeTiers} initialCount={mealTarget} />}
         </div>
 
         <div className="flex flex-col gap-4 border-t border-border bg-secondary/50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
@@ -273,9 +285,10 @@ export function ServicesView({ category }: { category: ServiceCategory }) {
   );
 }
 
-function ServiceTier({ tier, delay }: { tier: ServiceTierRow; delay: number }) {
+function ServiceTier({ tier, delay, onChooseMeals }: { tier: ServiceTierRow; delay: number; onChooseMeals?: ((count: number) => void) | undefined }) {
   const { add } = useCart();
-  const price = Number(tier.price);
+  const mealPackage = tier.service_category === "meal-prep" ? packageForTier(tier.name) : undefined;
+  const price = mealPackage?.price ?? Number(tier.price);
 
   return (
     <article
@@ -300,16 +313,16 @@ function ServiceTier({ tier, delay }: { tier: ServiceTierRow; delay: number }) {
           <span className="font-display font-semibold text-primary">{currency(price)}</span>{" "}
           <span className="text-muted-foreground">{tier.unit}</span>
         </p>
-        {tier.note && <p className="mt-1 text-xs text-muted-foreground">{tier.note}</p>}
+        {tier.note && tier.service_category !== "meal-prep" && <p className="mt-1 text-xs text-muted-foreground">{tier.note}</p>}
         <ul className="mt-4 space-y-2 text-sm">
-          {tier.features.map((line) => (
+          {(tier.service_category === "meal-prep" ? ["Choose your own meals", "Freshly cooked and portioned", "Tell us how you like them prepared"] : tier.features).map((line) => (
             <li key={line} className="flex items-start gap-2">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
               <span>{line}</span>
             </li>
           ))}
         </ul>
-        {tier.cta_type === "cart" ? (
+        {onChooseMeals ? <button type="button" onClick={() => onChooseMeals(mealPackage?.meals ?? 5)} className="label-caps mt-5 inline-flex min-h-[48px] items-center justify-center rounded-full bg-primary px-5 text-primary-foreground transition-all duration-200 ease-out hover:bg-primary-deep">Choose meals</button> : tier.cta_type === "cart" ? (
           <button
             type="button"
             onClick={() => {

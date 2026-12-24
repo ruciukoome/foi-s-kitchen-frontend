@@ -7,12 +7,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { MealPrepSelection } from "@/lib/meal-prep";
 
 export type CartLine = {
   id: string;
   name: string;
   price: number;
   qty: number;
+  mealPrep?: MealPrepSelection;
 };
 
 type CartContextValue = {
@@ -20,7 +22,7 @@ type CartContextValue = {
   count: number;
   total: number;
   bump: number;
-  add: (item: { id: string; name: string; price: number }, qty?: number) => void;
+  add: (item: { id: string; name: string; price: number; mealPrep?: MealPrepSelection }, qty?: number) => void;
   setQty: (id: string, qty: number) => void;
   remove: (id: string) => void;
   clear: () => void;
@@ -54,7 +56,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [lines, hydrated]);
 
   const add = useCallback(
-    (item: { id: string; name: string; price: number }, qty = 1) => {
+    (item: { id: string; name: string; price: number; mealPrep?: MealPrepSelection }, qty = 1) => {
       setLines((prev) => {
         const existing = prev.find((l) => l.id === item.id);
         if (existing) {

@@ -124,7 +124,7 @@ const orderSchema = z.object({
   time: short(80).optional(),
   notes: short(2000).optional(),
   items: z
-    .array(z.object({ name: short(160).min(1), qty: z.number().int().min(1).max(500), price: z.number().min(0).max(1_000_000) }))
+    .array(z.object({ name: short(2000).min(1), qty: z.number().int().min(1).max(500), price: z.number().min(0).max(1_000_000) }))
     .min(1)
     .max(60),
   website: z.string().max(0).optional(),
@@ -181,7 +181,7 @@ const cartReminderSchema = z.object({
   to: z.string().trim().email().max(200),
   name: short(120),
   items: z
-    .array(z.object({ name: short(160).min(1), qty: z.number().int().min(1).max(500), price: z.number().min(0).max(1_000_000) }))
+    .array(z.object({ name: short(2000).min(1), qty: z.number().int().min(1).max(500), price: z.number().min(0).max(1_000_000) }))
     .min(1)
     .max(60),
   total: z.number().min(0).max(10_000_000),

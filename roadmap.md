@@ -60,3 +60,8 @@
 - [ ] USER: run docs/email-settings-schema.sql in Supabase SQL editor
 - [ ] USER: verify foiskitchen.com domain in Resend (until then emails only reach the Resend account email)
 - [x] Website orders marked Preparing record a POS sale and deduct recipe stock (docs/order-stock-sync-schema.sql); per-dish stock usage editable in Admin → Menu
+
+## Custom meal-prep packages
+- [x] Keep existing images/cards and replace preset meals with empty customer choices
+- [x] Carry choices through cart, online checkout and WhatsApp with secure package pricing
+- [x] Verify package rules and phone/desktop ordering (17 tests; browser at 390px and 1280px; no real payment or email sent)

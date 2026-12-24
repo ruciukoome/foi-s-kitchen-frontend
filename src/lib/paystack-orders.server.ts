@@ -5,36 +5,27 @@
 import { getSupabaseAdmin } from "@/integrations/supabase-external/admin.server";
 import { orderBusinessEmail, orderCustomerEmail } from "@/lib/email-templates/order";
 
-export type CartLine = { id: string; qty: number };
-export type PricedLine = { id: string; name: string; qty: number; price: number };
+import { priceCartRows, type CheckoutLine, type CartPriceResult } from "@/lib/cart-pricing";
+import { planTierId } from "@/lib/meal-prep";
 
-/** Prices every line from the menu. Fails closed on unknown ids or lookup errors. */
-export async function priceCart(
-  lines: CartLine[],
-): Promise<{ ok: true; items: PricedLine[]; total: number } | { ok: false; error: string }> {
-  const ids = [...new Set(lines.map((l) => l.id))];
-  const { data, error } = await getSupabaseAdmin()
-    .from("menu_items")
-    .select("id, name, price")
-    .in("id", ids);
-  if (error || !data) {
-    console.error("Menu price lookup failed", error);
+/** Looks up only the requested menu dishes and service packages; fails closed. */
+export async function priceCart(lines: CheckoutLine[]): Promise<CartPriceResult> {
+  const menuIds = [...new Set(lines.filter((l) => planTierId(l.id) === null).map((l) => l.id))];
+  const tierIds = [...new Set(lines.map((l) => planTierId(l.id)).filter((id): id is string => id !== null))];
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if ([...menuIds, ...tierIds].some((id) => !uuid.test(id))) {
+    return { ok: false, error: "Some items in your cart are no longer available. Please refresh your cart." };
+  }
+  const admin = getSupabaseAdmin();
+  const [menu, tiers] = await Promise.all([
+    menuIds.length ? admin.from("menu_items").select("id, name, price").in("id", menuIds) : Promise.resolve({ data: [], error: null }),
+    tierIds.length ? admin.from("service_tiers").select("id, name, price, service_category").in("id", tierIds) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (menu.error || tiers.error || !menu.data || !tiers.data) {
+    console.error("Cart price lookup failed", menu.error || tiers.error);
     return { ok: false, error: "We couldn't check prices just now. Please try again." };
   }
-  const byId = new Map(
-    (data as { id: string; name: string; price: number }[]).map((r) => [String(r.id), r]),
-  );
-  const items: PricedLine[] = [];
-  for (const l of lines) {
-    const row = byId.get(l.id);
-    const price = Number(row?.price);
-    if (!row || !Number.isFinite(price) || price <= 0) {
-      return { ok: false, error: "Some items in your cart are no longer available. Please refresh your cart." };
-    }
-    items.push({ id: l.id, name: row.name, qty: l.qty, price });
-  }
-  const total = items.reduce((s, i) => s + i.price * i.qty, 0);
-  return { ok: true, items, total };
+  return priceCartRows(lines, menu.data, tiers.data);
 }
 
 type PaystackTx = {

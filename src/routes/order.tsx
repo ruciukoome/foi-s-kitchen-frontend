@@ -93,7 +93,7 @@ function OrderPage() {
       user_id: user?.id ?? null,
       guest_name: user ? null : details.name,
       guest_phone: user ? null : details.phone,
-      items: lines.map((l) => ({ id: l.id, name: l.name, qty: l.qty, price: l.price })),
+      items: lines,
       total,
       method: details.method,
       address: details.method === "Delivery" ? details.address || null : null,
@@ -162,7 +162,7 @@ function OrderPage() {
             address: details.address || undefined,
             preferredTime: when || undefined,
             notes: details.notes || undefined,
-            items: lines.map((l) => ({ id: l.id, qty: l.qty })),
+            items: lines.map((l) => ({ id: l.id, qty: l.qty, ...(l.mealPrep ? { mealPrep: l.mealPrep } : {}) })),
           },
         }),
         loadPaystackInline(),
@@ -343,10 +343,10 @@ function OrderPage() {
                     {lines.map((l) => (
                       <li
                         key={l.id}
-                        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl bg-card p-4 shadow-card"
+                        className={cn("grid items-center gap-3 rounded-2xl bg-card p-4 shadow-card", l.mealPrep ? "grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto]")}
                       >
                         <div className="min-w-0">
-                          <p className="truncate font-display font-semibold">{l.name}</p>
+                          <p className="font-display font-semibold break-words">{l.name}</p>
                           <p className="text-sm text-primary">{currency(l.price)}</p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
@@ -556,7 +556,7 @@ function OrderPage() {
                 <ul className="mt-3 space-y-1 text-sm">
                   {lines.map((l) => (
                     <li key={l.id} className="flex justify-between gap-3">
-                      <span className="min-w-0 truncate">{l.qty} × {l.name}</span>
+                      <span className="min-w-0 break-words">{l.qty} × {l.name}</span>
                       <span className="shrink-0 text-primary">{currency(l.qty * l.price)}</span>
                     </li>
                   ))}
