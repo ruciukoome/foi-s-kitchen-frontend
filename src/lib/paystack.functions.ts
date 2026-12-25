@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { mealPrepSchema } from "@/lib/meal-prep";
+import { mealPrepInputSchema } from "@/lib/meal-prep";
 
 /**
  * Paystack checkout (test or live).
@@ -18,7 +18,7 @@ const short = (max: number) => z.string().trim().max(max);
 const itemSchema = z.object({
   id: short(160).min(1),
   qty: z.number().int().min(1).max(500),
-  mealPrep: mealPrepSchema.optional(),
+  mealPrep: mealPrepInputSchema.optional(),
 });
 
 async function readSetting(key: string): Promise<string | null> {

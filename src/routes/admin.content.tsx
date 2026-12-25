@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Field, SelectInput, TextArea, TextInput } from "@/components/admin/Fields";
+import { MealCategoryForm } from "@/components/admin/MealCategoryForm";
 import { MediaPicker } from "@/components/admin/MediaPicker";
 import { socialPlatforms } from "@/components/SocialLinks";
 import { defaultHeroSlides, type HeroSlide } from "@/components/HeroCarousel";
@@ -66,6 +67,7 @@ function AdminContentPage() {
   const home = useQuery(pageSectionsQuery("home"));
   const about = useQuery(pageSectionsQuery("about"));
   const global = useQuery(pageSectionsQuery("global"));
+  const services = useQuery(pageSectionsQuery("services"));
   const corporate = useQuery(pageSectionsQuery("corporate"));
   const spread = sectionContent<SpreadConfig>(corporate.data, "spread-builder", defaultSpread);
   const saveSection = usePageSection();
@@ -143,6 +145,17 @@ function AdminContentPage() {
             groups={spread.groups ?? defaultSpread.groups}
             onSave={(groups) => saveSection("corporate", "spread-builder", { groups })}
           />
+        </Panel>
+
+        <Panel title="Meal prep — categories and dishes">
+          {services.isPending ? <p role="status">Loading meal categories…</p> : services.isError ? <div role="alert">
+            <p>We couldn't load the saved categories.</p>
+            <button type="button" className={outlineButtonClass} onClick={() => void services.refetch()}>Retry categories</button>
+          </div> : <MealCategoryForm
+            key={services.dataUpdatedAt}
+            content={services.data?.find((section) => section.section_key === "meal-prep-categories")?.content}
+            onSave={(next) => saveSection("services", "meal-prep-categories", next)}
+          />}
         </Panel>
 
         <Panel title="Contact details (used all over the site)">

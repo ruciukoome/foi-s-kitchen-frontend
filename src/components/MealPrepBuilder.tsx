@@ -1,15 +1,21 @@
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useCart } from "@/lib/cart";
-import { type ServiceTierRow } from "@/lib/cms";
-import { mealCategories, mealCount, mealPackages, mealPlanName, mealSummary, packageForCount, packageForTier, preparationStyles, type MealChoice } from "@/lib/meal-prep";
+import { pageSectionsQuery, type ServiceTierRow } from "@/lib/cms";
+import { resolveMealCategoryConfig, createMealPrepSchema, mealCount, mealPackages, mealPlanName, mealSummary, packageForCount, packageForTier, preparationStyles, type MealChoice } from "@/lib/meal-prep";
 import { currency, site, waLink } from "@/lib/site";
 import { outlineButtonClass, primaryButtonClass } from "@/lib/ui";
 
 export function MealPrepBuilder({ tiers, initialCount }: { tiers: ServiceTierRow[]; initialCount: number }) {
   const { add } = useCart();
+  const sections = useQuery(pageSectionsQuery("services"));
+  const saved = sections.data?.find((section) => section.section_key === "meal-prep-categories");
+  let config;
+  try { config = resolveMealCategoryConfig(saved?.content); } catch { /* Show a clear error instead of substituting defaults. */ }
+
   const [target, setTarget] = useState(initialCount);
   const [choices, setChoices] = useState<MealChoice[]>([]);
   const [notes, setNotes] = useState("");
@@ -19,7 +25,7 @@ export function MealPrepBuilder({ tiers, initialCount }: { tiers: ServiceTierRow
   const count = mealCount(choices);
   const plan = packageForCount(count);
   const tier = plan ? tiers.find((t) => packageForTier(t.name)?.meals === plan.meals && Number(t.price) === plan.price) : undefined;
-  const ready = Boolean(plan && tier);
+  const ready = Boolean(plan && tier && config && createMealPrepSchema(config).safeParse({ choices, notes }).success);
   const selection = { choices, notes };
   function change(dish: string, category: string, delta: number, preparation?: MealChoice["preparation"]) {
     setAdded(false);
@@ -31,6 +37,11 @@ export function MealPrepBuilder({ tiers, initialCount }: { tiers: ServiceTierRow
       return prev.map((c) => match(c) ? { ...c, qty: c.qty + delta } : c).filter((c) => c.qty > 0);
     });
   }
+  if (sections.isPending) return <p role="status" className="mt-6 text-base">Setting out your meal choices…</p>;
+  if (sections.isError || !config) return <div role="alert" className="mt-6 rounded-xl border border-border p-4">
+    <p>We couldn't load your meal choices. Please try again.</p>
+    <button type="button" className={outlineButtonClass} onClick={() => void sections.refetch()}>Retry meal choices</button>
+  </div>;
   return <section aria-labelledby="meal-choice-heading" className="mt-6 rounded-2xl border border-border bg-background p-4 sm:p-6">
     <h3 id="meal-choice-heading" ref={heading} tabIndex={-1} className="scroll-mt-24 font-display text-xl font-semibold">Choose your meals</h3>
     <p className="mt-2 text-base text-muted-foreground">Mix and match any dishes. Repeat your favourites — nothing is picked for you.</p>
@@ -43,13 +54,14 @@ export function MealPrepBuilder({ tiers, initialCount }: { tiers: ServiceTierRow
       {plan && !tier && <p className="mt-1 text-base">This package is not available for online ordering just now. You can still send your choices on WhatsApp.</p>}
     </div>
     <div className="mt-5 space-y-3">
-      {mealCategories.map((category) => <details key={category.name} className="rounded-xl border border-border bg-card">
+      {config.categories.map((category) => <details key={category.name} className="rounded-xl border border-border bg-card">
         <summary className="min-h-12 cursor-pointer px-4 py-3 font-display font-semibold">{category.name}</summary>
         <ul className="divide-y divide-border px-4">
-          {category.dishes.map((dish) => <MealChoiceRow key={dish} dish={dish} category={category.name} choices={choices} capped={count >= 14} change={change} />)}
+          {category.dishes.map((dish) => <MealChoiceRow key={dish} dish={dish} category={category.name} requiresPreparation={category.requiresPreparation} choices={choices} capped={count >= 14} change={change} />)}
         </ul>
       </details>)}
     </div>
+    {choices.length > 0 && !createMealPrepSchema(config).safeParse(selection).success && plan && <p role="alert" className="mt-4 text-base">Your meal choices have changed or need a preparation choice. Remove any unavailable choices and choose again.</p>}
     {choices.length > 0 && <div className="mt-5">
       <h4 className="font-display font-semibold">Your choices</h4>
       <ul className="mt-2 space-y-2">{choices.map((c) => <li key={`${c.category}-${c.dish}-${c.preparation ?? ""}`} className="flex items-center justify-between gap-3 text-base">
@@ -72,9 +84,9 @@ export function MealPrepBuilder({ tiers, initialCount }: { tiers: ServiceTierRow
   </section>;
 }
 
-function MealChoiceRow({ dish, category, choices, capped, change }: { dish: string; category: string; choices: MealChoice[]; capped: boolean; change: (dish: string, category: string, delta: number, preparation?: MealChoice["preparation"]) => void }) {
+function MealChoiceRow({ dish, category, requiresPreparation, choices, capped, change }: { dish: string; category: string; requiresPreparation: boolean; choices: MealChoice[]; capped: boolean; change: (dish: string, category: string, delta: number, preparation?: MealChoice["preparation"]) => void }) {
   const [preparation, setPreparation] = useState<MealChoice["preparation"]>();
-  const protein = category === "Proteins";
+  const protein = requiresPreparation;
   const qty = choices.find((c) => c.dish === dish && c.category === category && c.preparation === preparation)?.qty ?? 0;
   return <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3">
     <div className="min-w-0 text-base"><span>{dish}</span>

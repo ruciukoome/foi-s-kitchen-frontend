@@ -6,7 +6,7 @@ import { getSupabaseAdmin } from "@/integrations/supabase-external/admin.server"
 import { orderBusinessEmail, orderCustomerEmail } from "@/lib/email-templates/order";
 
 import { priceCartRows, type CheckoutLine, type CartPriceResult } from "@/lib/cart-pricing";
-import { planTierId } from "@/lib/meal-prep";
+import { planTierId, resolveMealCategoryConfig } from "@/lib/meal-prep";
 
 /** Looks up only the requested menu dishes and service packages; fails closed. */
 export async function priceCart(lines: CheckoutLine[]): Promise<CartPriceResult> {
@@ -17,15 +17,22 @@ export async function priceCart(lines: CheckoutLine[]): Promise<CartPriceResult>
     return { ok: false, error: "Some items in your cart are no longer available. Please refresh your cart." };
   }
   const admin = getSupabaseAdmin();
-  const [menu, tiers] = await Promise.all([
+  const [menu, tiers, categories] = await Promise.all([
     menuIds.length ? admin.from("menu_items").select("id, name, price").in("id", menuIds) : Promise.resolve({ data: [], error: null }),
     tierIds.length ? admin.from("service_tiers").select("id, name, price, service_category").in("id", tierIds) : Promise.resolve({ data: [], error: null }),
+    lines.some((line) => line.mealPrep) ? admin.from("page_sections").select("content").eq("page_slug", "services").eq("section_key", "meal-prep-categories").maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
+  if (categories.error) return { ok: false, error: "We couldn't check meal choices just now. Please try again." };
   if (menu.error || tiers.error || !menu.data || !tiers.data) {
     console.error("Cart price lookup failed", menu.error || tiers.error);
     return { ok: false, error: "We couldn't check prices just now. Please try again." };
   }
-  return priceCartRows(lines, menu.data, tiers.data);
+  try {
+    const config = resolveMealCategoryConfig(categories.data?.content);
+    return priceCartRows(lines, menu.data, tiers.data, config);
+  } catch {
+    return { ok: false, error: "We couldn't check meal choices just now. Please contact the kitchen." };
+  }
 }
 
 type PaystackTx = {

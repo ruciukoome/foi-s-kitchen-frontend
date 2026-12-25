@@ -65,3 +65,8 @@
 - [x] Keep existing images/cards and replace preset meals with empty customer choices
 - [x] Carry choices through cart, online checkout and WhatsApp with secure package pricing
 - [x] Verify package rules and phone/desktop ordering (17 tests; browser at 390px and 1280px; no real payment or email sent)
+
+## CMS meal-prep categories
+- [x] Add category/dish editor and connect saved choices to the existing picker
+- [x] Validate checkout against saved categories; 23 rule tests pass; browser checks at 390px and 1280px with stubbed CMS data and isolated editor save/reload
+- [ ] Verify live admin saving (blocked: external Supabase admin session unavailable; no real payment sent)
